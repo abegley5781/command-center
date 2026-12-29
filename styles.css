@@ -36,3 +36,12 @@ ul,ol{margin:4px 0;padding-left:22px}li{margin:6px 0}
 .verse{border-left:4px solid var(--red);padding-left:12px;margin:14px 0}.verse .hand{font-size:23px;line-height:1.25;margin:0}
 .more1{margin-top:8px}
 .tools{display:flex;gap:14px;align-items:baseline}.tools button{color:var(--soft);font-size:15px}.tools .gear{font-size:22px;min-width:32px;text-align:center}
+:root[data-size="2"] .page,:root[data-size="2"] dialog{zoom:1.15}:root[data-size="3"] .page,:root[data-size="3"] dialog{zoom:1.3}
+select,input[type=time],input[type=date]{width:100%;font:inherit;font-size:18px;min-height:48px;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:8px;padding:8px;margin:6px 0 10px}label{display:block;color:var(--soft);font-size:15px}label input{margin:6px 0 10px}
+.chk{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;width:100%;border-bottom:1px solid var(--rule)}.chk i{width:24px;height:24px;border:2px solid var(--ink);border-radius:5px;display:grid;place-items:center;font-style:normal;line-height:1}.chk em{font-style:normal;letter-spacing:2px;color:var(--soft)}.more .chk.on span{color:var(--soft);text-decoration:line-through}
+.add1{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center}.add1 input,.add1 select{margin:8px 0}
+.clock{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;background:var(--red);color:var(--onred);border-radius:8px;padding:0 12px;margin:8px 0}
+.prow{display:block;width:100%;border-bottom:1px solid var(--rule);padding:9px 0}.prow b,.prow small{display:block}.prow small{color:var(--soft);font-size:15px}
+.time{grid-template-columns:72px minmax(0,1fr) auto}.time>span,.time .lnk{font-size:15px}.hb{grid-template-columns:minmax(0,1fr) auto}.chips.tight{padding:4px 0 6px}
+.sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0}.sum progress{grid-column:1/-1;width:100%;height:8px;appearance:none;border:0;background:var(--tab);border-radius:4px;overflow:hidden}.sum progress::-webkit-progress-bar{background:var(--tab)}.sum progress::-webkit-progress-value{background:var(--ink)}.sum progress::-moz-progress-bar{background:var(--ink)}
+.task{transition:background .15s}.task.go{background:var(--tab)}.page{overflow-x:hidden}
