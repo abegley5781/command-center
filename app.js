@@ -1,7 +1,7 @@
 /* Command Center. This public file holds no names, tasks or keys: everything private loads on the device.
    The data repo is this page's own name plus "-data", on the same account. */
 'use strict';
-var VERSION = 'd258dd22';
+var VERSION = '91b5d358';
 (function () {
   const P = 'cc-test:', KEEP = 60; // this address is shared with other pages, so every saved item carries this prefix
   const repo = (location.pathname.split('/')[1] || 'command-center') + '-data', API = 'https://api.github.com/repos/' + location.hostname.split('.')[0] + '/' + repo + '/contents/';
@@ -54,13 +54,20 @@ var VERSION = 'd258dd22';
   const hourMode = () => { const h = new Date().getHours(); return h < 11 ? 'morning' : h < 18 ? 'reset' : 'evening'; };
   function tasks() { // the PC's copy, with anything still on its way from this device laid over it
     const last = {}; queue().filter(c => c.task && c.state !== 'pc' && (c.type === 'done' || c.type === 'undo')).reverse().forEach(c => last[c.task] = c);
-    return D.tasks.map(t => last[t.id] ? { ...t, done: last[t.id].type === 'done', doneAt: last[t.id].at } : t);
+    return D.tasks.map(t => t.kind === 'build' && t.done && ymd(new Date(t.doneAt)) !== ymd() ? { ...t, done: false } : t).map(t => last[t.id] && !(t.kind === 'build' && ymd(new Date(last[t.id].at)) !== ymd()) ? { ...t, done: last[t.id].type === 'done', doneAt: last[t.id].at } : t);
   }
   const heavy = (a, b) => (b.score ?? -1) - (a.score ?? -1), can = t => t.score != null && !t.waits && !t.done && t.ctx !== '@Sabbath';
-  function three(all, today) {
-    if (isSab(today)) return []; if (D.day === today) return D.three.map(i => all.find(t => t.id === i)).filter(Boolean);
-    let k = get('three', {}); if (k.day !== today) { const c = all.filter(can).sort(heavy), x = c.slice(0, 3); if (x.length === 3 && x.every(t => t.area === 'Business')) { const o = c.find(t => t.area !== 'Business'); if (o) x[2] = o; } put('three', k = { day: today, ids: x.map(t => t.id) }); }
-    return k.ids.map(i => all.find(t => t.id === i)).filter(Boolean);
+  const familyDay = d => isSab(plus(d, -1));
+  function builder(all, d) { // same rule as the PC, for a day the PC hasn't reached
+    const last = t => (t.doneDays || []).filter(x => x < d).sort().pop() || '', fits = t => t.days ? t.days.includes(familyDay(d) ? 'Family Day' : wd(d)) : !familyDay(d);
+    return all.filter(t => t.kind === 'build' && !t.waits && fits(t)).sort((a, b) => !!b.days - !!a.days || last(a).localeCompare(last(b)))[0];
+  }
+  const onJob = d => get('job', '') === d;
+  function three(all, d) { // two that clear the deck, one that builds; on a job day, one of each
+    if (isSab(d)) return []; let ids = D.three;
+    if (D.day !== d) { let k = get('three', {}); if (k.day !== d) put('three', k = { day: d, ids: [...all.filter(can).sort(heavy).slice(0, 2), builder(all, d)].filter(Boolean).map(t => t.id) }); ids = k.ids; }
+    const l = ids.map(i => all.find(t => t.id === i)).filter(Boolean), clear = l.filter(t => t.kind !== 'build'), b = l.filter(t => t.kind === 'build');
+    return onJob(d) ? [...clear.sort((x, y) => !!y.done - !!x.done).slice(0, 1), ...b] : [...clear, ...b];
   }
   const BOX = { A: 'Critical', B: 'Important', C: 'Small', 1: 'urgent', 2: 'soon', 3: 'someday' };
   const linked = s => esc(s).replace(/\(?\b(\d{3})\)?[-. ](\d{3})-(\d{4})\b/g, (m, a, b, c) => `<a href="tel:+1${a}${b}${c}">${m}</a>`);
@@ -71,7 +78,12 @@ var VERSION = 'd258dd22';
   const evList = d => evs(d).map(evRow).join('') || '<p>Nothing on the calendar.</p>';
   const calNote = () => D.calendar.live ? '' : `<p class="soft">Calendar copied ${stamp(D.calendar.asOf)}. Later changes aren't here yet.</p>`;
   const stamp = t => new Date(t).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-  const enough = t3 => t3.length && t3.every(t => t.done) ? '<div class="big"><span class="hand">That was enough for today.</span><p class="soft">The rest can wait.</p></div>' : '';
+  const NUM = ['Nothing', 'One', 'Two', 'Three'], finished = t3 => t3.length > 0 && t3.every(t => t.done);
+  const today3 = (t3, d) => { const c = t3.filter(t => t.kind !== 'build'), b = t3.filter(t => t.kind === 'build'), n = t3.filter(t => t.done).length; return `<h2>Clear the deck</h2>${list(c) || '<p>Nothing pressing.</p>'}${b.length ? `<h2>Build</h2>${list(b)}` : ''}${n && !finished(t3) ? `<p><b>${NUM[n]} of ${NUM[t3.length].toLowerCase()} done.</b> Keep going.</p>` : ''}<button class="lnk soft" data-a="job">${onJob(d) ? 'Not on a job today: show all three' : 'On a job today? Show one of each'}</button>`; };
+  function extra(all, t3, d) { // the three are done: say so, then offer the best next thing from each list
+    if (!finished(t3)) return ''; const n = all.filter(t => t.done && ymd(new Date(t.doneAt)) === d).length, over = n - t3.length, open = all.filter(can).filter(t => !t3.includes(t)).sort(heavy);
+    return `<div class="big"><span class="hand">${over > 0 ? over + ' past what today asked for.' : 'What mattered today is done.'}</span><p>${over > 0 ? n + ' done today. Every one of these is a thing you won\'t carry tomorrow.' : 'You could stop here with a clear conscience. If you have more in you, everything now is ground gained.'}</p></div><h2>Got more in you?</h2><p class="soft">The heaviest one from each list. Pick what fits where you are.</p>${['@Phone', '@Computer', '@Errands', '@Home', '@Claude'].map(c => { const l = open.filter(t => t.ctx === c); return l.length ? `<div class="more1"><button class="lnk" data-a="ctx" data-x="${c}">${c}, ${l.length} open</button>${row(l[0])}</div>` : ''; }).join('')}`;
+  }
 
   function status() {
     const w = queue().filter(c => c.state === 'here').length, old = Date.now() - Date.parse(D.generated) > 3 * 36e5;
@@ -93,8 +105,8 @@ var VERSION = 'd258dd22';
   function logs() { // the PC's days, plus anything on this device the PC hasn't sent back yet
     const m = {}, at = d => m[d] ??= { d, text: '', talk: '', done: [] }; (D.days || []).forEach(x => m[x.d] = { ...x, done: [] });
     queue().filter(c => c.type === 'log' && c.state !== 'pc').reverse().forEach(c => { const x = at(ymd(new Date(c.at))); x.text += (x.text ? '\n\n' : '') + '**' + stamp(c.at) + '**\n\n' + c.text; });
-    const now = {}; tasks().filter(t => t.done).forEach(t => (now[ymd(new Date(t.doneAt))] ??= []).push(t.title)); const undone = tasks().filter(t => !t.done).map(t => t.title);
-    (D.days || []).forEach(x => m[x.d].done = x.done.filter(t => !undone.includes(t))); for (const d in now) { const x = at(d); x.done = [...new Set([...x.done, ...now[d]])]; }
+    const now = {}; tasks().filter(t => t.done).forEach(t => (now[ymd(new Date(t.doneAt))] ??= []).push(t.title)); const undone = tasks().filter(t => !t.done && t.kind !== 'build').map(t => t.title), notNow = tasks().filter(t => !t.done && t.kind === 'build').map(t => t.title);
+    (D.days || []).forEach(x => m[x.d].done = x.done.filter(t => !undone.includes(t) && !(x.d === ymd() && notNow.includes(t)))); for (const d in now) { const x = at(d); x.done = [...new Set([...x.done, ...now[d]])]; }
     return Object.values(m).filter(x => x.text || x.talk || x.done.length).sort((a, b) => b.d.localeCompare(a.d));
   }
   const briefed = d => { const b = D.brief; if (!b) return ''; const day = ymd(new Date(b.at)); return `<h2>Morning brief</h2><p class="${day === d ? 'soft' : 'warn'}">${day === d ? 'From ' + stamp(b.at) + '. Drafts in it haven\'t been sent.' : 'Today\'s isn\'t here yet. This one is from ' + stamp(b.at) + '.'}</p>${reader(b.text)}`; };
@@ -105,14 +117,15 @@ var VERSION = 'd258dd22';
       const head = `<div class="head"><h1>${n ? ord(n) + ' day' : wd(d)}</h1><span class="soft">${wd(d)} ${md(d)}</span></div>${status()}`;
       if (isSab(d)) return head + `<p class="motto hand">Sabbath rest.</p>${verse(s)}<h2>If you want it</h2>${list(all.filter(t => t.ctx === '@Sabbath' && !t.done)) || '<p>Nothing.</p>'}<p class="soft">The rest of the list is still under Lists. It keeps.</p>`;
       const seg = `<div class="seg">${[['morning', 'Morning'], ['reset', 'I lost track'], ['evening', 'Tonight']].map(([k, l]) => `<button data-a="mode" data-x="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>`;
-      if (m === 'morning') return head + seg + `<p class="motto hand">${esc(s.motto)}</p>${verse(s)}<button class="lnk" data-a="st">All my statements</button><h2>Before the list</h2><ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul><h2>Three that matter</h2>${list(t3)}${enough(t3)}<h2>The day</h2>${evList(d)}${calNote()}${briefed(d)}`;
+      if (m === 'morning') return head + seg + `<p class="motto hand">${esc(s.motto)}</p>${verse(s)}<button class="lnk" data-a="st">All my statements</button><h2>Before the list</h2><ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${today3(t3, d)}${extra(all, t3, d)}<h2>The day</h2>${evList(d)}${calNote()}${briefed(d)}`;
       if (m === 'reset') {
         const q = [...t3.filter(t => !t.done), ...all.filter(can).filter(t => !t3.includes(t)).sort(heavy)], t = q[S.i % (q.length || 1)], now = new Date().toTimeString().slice(0, 5), left = evs(d).filter(e => e.t && (e.e || e.t) > now);
-        return head + seg + (t ? `<div class="big"><span class="soft">Do this one thing</span><span class="hand">${esc(t.title)}</span>${t.why ? `<p>${esc(t.why)}</p>` : ''}<p class="soft">${t.ctx}. ${esc(t.project || t.area)}</p>${/\d{3}-\d{4}/.test(t.notes || '') ? `<p class="notes">${linked((t.notes.match(/[^\n.]*\d{3}[-. )]+\d{3}-\d{4}[^\n.]*/) || [''])[0])}</p>` : ''}<div class="btns"><button data-a="tick" data-x="${t.id}">Done</button><button class="alt" data-a="next">Can't right now</button></div></div>` : '<p>The list is clear.</p>') +
+        if (finished(t3)) return head + seg + extra(all, t3, d) + `<h2>Still on the calendar today</h2>${left.map(evRow).join('') || '<p>Nothing.</p>'}`;
+        return head + seg + (t ? `<div class="big"><span class="soft">${t.kind === 'build' ? 'Build with this one' : 'Do this one thing'}</span><span class="hand">${esc(t.title)}</span>${t.why ? `<p>${esc(t.why)}</p>` : ''}<p class="soft">${t.ctx}. ${esc(t.project || t.area)}</p>${/\d{3}-\d{4}/.test(t.notes || '') ? `<p class="notes">${linked((t.notes.match(/[^\n.]*\d{3}[-. )]+\d{3}-\d{4}[^\n.]*/) || [''])[0])}</p>` : ''}<div class="btns"><button data-a="tick" data-x="${t.id}">Done</button><button class="alt" data-a="next">Can't right now</button></div></div>` : '<p>The list is clear.</p>') +
           `<h2>Where am I?</h2><p class="soft">See only what you can do from there.</p><div class="btns">${['@Phone', '@Computer', '@Errands', '@Home'].map(c => `<button class="alt" data-a="ctx" data-x="${c}">${c}</button>`).join('')}</div>${talk('open', 'Ask Claude')}<h2>Still on the calendar today</h2>${left.map(evRow).join('') || '<p>Nothing.</p>'}<h2>Affirmation</h2><p class="motto hand">${esc((s.affirmation.match(/[^.]+\./g) || []).slice(1, 3).join(''))}</p>`;
       }
       const tm = plus(d, 1), next = all.filter(can).sort(heavy)[0], did = all.filter(t => t.done && ymd(new Date(t.doneAt)) === d);
-      return head + seg + `<h2>Tomorrow, ${lunar(tm) ? ord(lunar(tm)) + ' day, ' : ''}${wd(tm)} ${md(tm)}</h2>${isSab(tm) ? '<p>Sabbath. Nothing to start.</p>' : evList(tm) + calNote() + (next ? `<h2>Start with</h2>${row(next)}` : '')}<h2>Done today</h2>${list(did) || '<p>Nothing checked off yet. What\'s unfinished carries over by itself.</p>'}${wide.matches && S.v === 'log' ? '' : `<h2>Say how it went</h2><p class="soft">Type it or use the keyboard mic. It goes in your daily log.</p>${box()}${talk('log', 'Talk it through with Claude instead')}`}<h2>As I am going to bed</h2><p class="motto hand">${esc((s.resolutions[11] || '').replace(/^Resolved,?\s*/, ''))}</p><p class="soft">Nothing to fill in, and nothing is saved.</p>`;
+      return head + seg + `<h2>Tomorrow, ${lunar(tm) ? ord(lunar(tm)) + ' day, ' : ''}${wd(tm)} ${md(tm)}</h2>${isSab(tm) ? '<p>Sabbath. Nothing to start.</p>' : evList(tm) + calNote() + (next ? `<h2>Start with</h2>${row(next)}` : '')}<h2>Done today</h2>${finished(t3) ? '<p><b>What mattered got done. Rest easy.</b></p>' : ''}${list(did) || '<p>Nothing checked off yet. What\'s unfinished carries over by itself.</p>'}${wide.matches && S.v === 'log' ? '' : `<h2>Say how it went</h2><p class="soft">Type it or use the keyboard mic. It goes in your daily log.</p>${box()}${talk('log', 'Talk it through with Claude instead')}`}<h2>As I am going to bed</h2><p class="motto hand">${esc((s.resolutions[11] || '').replace(/^Resolved,?\s*/, ''))}</p><p class="soft">Nothing to fill in, and nothing is saved.</p>`;
     },
     month(seg) { // his month: New Moon day, then four weeks that each end on the Sabbath
       const d = ymd(), M = D.dates.moons, i = M.findLastIndex(x => x <= d), k = i + (S.n ? 1 : 0), a = M[k]; if (!a) return seg + '<p>The next New Moon isn\'t in ICM yet.</p>';
@@ -149,8 +162,8 @@ var VERSION = 'd258dd22';
     },
     lists() {
       const all = tasks().filter(t => !t.done), C = ['@Phone', '@Computer', '@Errands', '@Home', '@Claude', '@Sabbath', '@Waiting'], inC = c => c === '@Waiting' ? all.filter(t => t.waits || t.ctx === c) : all.filter(t => t.ctx === c && !t.waits);
-      const l = inC(S.c), people = l.filter(t => t.kind === 'person'), w = l.filter(t => t.kind !== 'person').sort(heavy), n = 10;
-      return `<h1>${S.c === '@Waiting' ? 'Waiting' : 'Next actions: ' + S.c}</h1><div class="chips">${C.map(c => `<button data-a="ctx" data-x="${c}" aria-pressed="${S.c === c}">${c} ${inC(c).length}</button>`).join('')}</div><p class="soft">Heaviest first. Tap one for details. The points are Claude's guesses; if one is wrong, say so in its note.</p>${list(S.all ? w : w.slice(0, n)) || '<p>Nothing here.</p>'}${w.length > n && !S.all ? `<button class="lnk" data-a="all">Show the other ${w.length - n}</button>` : ''}${people.length ? '<h2>People</h2>' + list(people) : ''}`;
+      const l = inC(S.c), people = l.filter(t => t.kind === 'person'), build = l.filter(t => t.kind === 'build'), w = l.filter(t => t.kind !== 'person' && t.kind !== 'build').sort(heavy), n = 10;
+      return `<h1>${S.c === '@Waiting' ? 'Waiting' : 'Next actions: ' + S.c}</h1><div class="chips">${C.map(c => `<button data-a="ctx" data-x="${c}" aria-pressed="${S.c === c}">${c} ${inC(c).length}</button>`).join('')}</div><p class="soft">Heaviest first. Tap one for details. The points are Claude's guesses; if one is wrong, say so in its note.</p>${list(S.all ? w : w.slice(0, n)) || '<p>Nothing here.</p>'}${w.length > n && !S.all ? `<button class="lnk" data-a="all">Show the other ${w.length - n}</button>` : ''}${build.length ? '<h2>Comes back every week</h2>' + list(build) : ''}${people.length ? '<h2>People</h2>' + list(people) : ''}`;
     },
     charter() {
       const tabs = `<div class="tabs">${['Statements', ...D.areas.map(a => a.name), 'Settings'].map(a => `<button data-a="area" data-x="${a}" aria-pressed="${S.a === a}">${a}</button>`).join('')}</div>`, wrap = (h, b) => `<h1>${h}</h1><div class="binder"><div>${b}</div>${tabs}</div>`, s = D.statements;
@@ -189,6 +202,7 @@ var VERSION = 'd258dd22';
     else if (a === 'wk') { S.h = x; S.n = 0; S.d = ''; draw(1); }
     else if (a === 'mo') { S.n = +x; S.d = ''; draw(); }
     else if (a === 'day') { S.d = x; draw(); }
+    else if (a === 'job') { put('job', onJob(ymd()) ? '' : ymd()); draw(); }
     else if (a === 'ctx') { S.c = x; S.v = 'lists'; S.all = false; S.o = ''; draw(1); }
     else if (a === 'area') { S.a = x; S.o = ''; draw(1); }
     else if (a === 'st') { S.a = 'Statements'; S.v = 'charter'; draw(1); }
