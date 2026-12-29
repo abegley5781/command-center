@@ -1,7 +1,7 @@
 /* Command Center. This public file holds no names, tasks or keys: everything private loads on the device.
    The data repo is this page's own name plus "-data", on the same account. */
 'use strict';
-var VERSION = '5dde25d1';
+var VERSION = 'd258dd22';
 (function () {
   const P = 'cc-test:', KEEP = 60; // this address is shared with other pages, so every saved item carries this prefix
   const repo = (location.pathname.split('/')[1] || 'command-center') + '-data', API = 'https://api.github.com/repos/' + location.hostname.split('.')[0] + '/' + repo + '/contents/';
@@ -98,13 +98,14 @@ var VERSION = '5dde25d1';
     return Object.values(m).filter(x => x.text || x.talk || x.done.length).sort((a, b) => b.d.localeCompare(a.d));
   }
   const briefed = d => { const b = D.brief; if (!b) return ''; const day = ymd(new Date(b.at)); return `<h2>Morning brief</h2><p class="${day === d ? 'soft' : 'warn'}">${day === d ? 'From ' + stamp(b.at) + '. Drafts in it haven\'t been sent.' : 'Today\'s isn\'t here yet. This one is from ' + stamp(b.at) + '.'}</p>${reader(b.text)}`; };
+  const verse = s => s.quote ? `<div class="verse"><p class="hand">${esc(s.quote.t)}</p><p class="soft">Memory verse, ${esc(s.quote.ref)}</p></div>` : `<p><b>Memory verse:</b> ${esc(s.verse || 'not chosen yet')}</p>`;
   const V = {
     today() {
       const d = ymd(), all = tasks(), t3 = three(all, d), m = S.m || hourMode(), n = lunar(d), s = D.statements;
       const head = `<div class="head"><h1>${n ? ord(n) + ' day' : wd(d)}</h1><span class="soft">${wd(d)} ${md(d)}</span></div>${status()}`;
-      if (isSab(d)) return head + `<p class="motto hand">Sabbath rest.</p><p><b>Memory verse:</b> ${esc(s.verse || 'not chosen yet')}</p><h2>If you want it</h2>${list(all.filter(t => t.ctx === '@Sabbath' && !t.done)) || '<p>Nothing.</p>'}<p class="soft">The rest of the list is still under Lists. It keeps.</p>`;
+      if (isSab(d)) return head + `<p class="motto hand">Sabbath rest.</p>${verse(s)}<h2>If you want it</h2>${list(all.filter(t => t.ctx === '@Sabbath' && !t.done)) || '<p>Nothing.</p>'}<p class="soft">The rest of the list is still under Lists. It keeps.</p>`;
       const seg = `<div class="seg">${[['morning', 'Morning'], ['reset', 'I lost track'], ['evening', 'Tonight']].map(([k, l]) => `<button data-a="mode" data-x="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>`;
-      if (m === 'morning') return head + seg + `<p class="motto hand">${esc(s.motto)}</p><p><b>Memory verse:</b> ${esc(s.verse || 'not chosen yet')}</p><button class="lnk" data-a="st">All my statements</button><h2>Before the list</h2><ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul><h2>Three that matter</h2>${list(t3)}${enough(t3)}<h2>The day</h2>${evList(d)}${calNote()}${briefed(d)}`;
+      if (m === 'morning') return head + seg + `<p class="motto hand">${esc(s.motto)}</p>${verse(s)}<button class="lnk" data-a="st">All my statements</button><h2>Before the list</h2><ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul><h2>Three that matter</h2>${list(t3)}${enough(t3)}<h2>The day</h2>${evList(d)}${calNote()}${briefed(d)}`;
       if (m === 'reset') {
         const q = [...t3.filter(t => !t.done), ...all.filter(can).filter(t => !t3.includes(t)).sort(heavy)], t = q[S.i % (q.length || 1)], now = new Date().toTimeString().slice(0, 5), left = evs(d).filter(e => e.t && (e.e || e.t) > now);
         return head + seg + (t ? `<div class="big"><span class="soft">Do this one thing</span><span class="hand">${esc(t.title)}</span>${t.why ? `<p>${esc(t.why)}</p>` : ''}<p class="soft">${t.ctx}. ${esc(t.project || t.area)}</p>${/\d{3}-\d{4}/.test(t.notes || '') ? `<p class="notes">${linked((t.notes.match(/[^\n.]*\d{3}[-. )]+\d{3}-\d{4}[^\n.]*/) || [''])[0])}</p>` : ''}<div class="btns"><button data-a="tick" data-x="${t.id}">Done</button><button class="alt" data-a="next">Can't right now</button></div></div>` : '<p>The list is clear.</p>') +
@@ -154,7 +155,7 @@ var VERSION = '5dde25d1';
     charter() {
       const tabs = `<div class="tabs">${['Statements', ...D.areas.map(a => a.name), 'Settings'].map(a => `<button data-a="area" data-x="${a}" aria-pressed="${S.a === a}">${a}</button>`).join('')}</div>`, wrap = (h, b) => `<h1>${h}</h1><div class="binder"><div>${b}</div>${tabs}</div>`, s = D.statements;
       if (S.a === 'Settings') return wrap('Settings', `<p>Version ${esc(VERSION)}. The app updates itself.</p><p>Your PC last updated this ${stamp(D.generated)}.</p><p>${D.calendar.live ? 'Calendar is live.' : 'Calendar is a saved copy from ' + stamp(D.calendar.asOf) + '.'}</p><div class="btns"><button data-a="now">Check now</button><button class="alt" data-a="forget">Remove the key and data from this device</button></div>`);
-      if (S.a === 'Statements') return wrap('Statements', `<h2>Memory verse</h2><p>${esc(s.verse || 'Not chosen yet.')}</p><h2>Motto</h2><p class="motto hand">${esc(s.motto)}</p><h2>Declaration of Resolve</h2><p>${esc(s.declaration)}</p><h2>Affirmation of Commitment</h2><p>${esc(s.affirmation)}</p><h2>Resolutions</h2><p>${esc(s.intro)}</p><ol>${s.resolutions.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`);
+      if (S.a === 'Statements') return wrap('Statements', `<h2>Memory verse</h2>${verse(s)}${(s.passage || []).length > 1 ? `<details><summary>The whole passage</summary>${s.passage.map(l => `<p><b>${l.n}</b> ${esc(l.t)}</p>`).join('')}</details>` : ''}<h2>Motto</h2><p class="motto hand">${esc(s.motto)}</p><h2>Declaration of Resolve</h2><p>${esc(s.declaration)}</p><h2>Affirmation of Commitment</h2><p>${esc(s.affirmation)}</p><h2>Resolutions</h2><p>${esc(s.intro)}</p><ol>${s.resolutions.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`);
       const A = D.areas.find(a => a.name === S.a) || D.areas[0], t = tasks().filter(t => t.area === A.name && !t.done).sort(heavy); let g0 = '';
       return wrap(esc(A.name), (A.fresh ? '' : '<p class="soft">This page hasn\'t been cleaned up yet, so some next steps may be old.</p>') + A.goals.map(g => { const h = g.group && g.group !== g0 ? `<h1 class="grp">${esc(g0 = g.group)}</h1>` : ''; return h + `<h2>${esc(g.name)}</h2>${g.line ? `<p>${esc(g.line)}</p>` : ''}${(g.people || []).map(p => `<details><summary class="hand">${esc(p.name)}</summary>${p.now ? `<p><b>Now:</b> ${esc(p.now)}</p>` : ''}${p.home ? `<p><b>At home:</b> ${esc(p.home)}</p>` : ''}<p class="soft">${p.notes ? esc(p.notes) : 'No notes yet. Add one with + Add.'}</p></details>`).join('')}${g.projects.map(p => `<details><summary>${esc(p.name)}${p.hold ? ' <span class="soft">(waiting)</span>' : ''}</summary><p>${p.next ? 'Next: ' + linked(p.next) : 'No next action written.'}</p></details>`).join('') || '<p class="soft">No active project.</p>'}`; }).join('') + `<h2>Tasks here</h2>${t.length ? `<details><summary>${t.length} open</summary>${list(t)}</details>` : '<p>None.</p>'}`);
     }

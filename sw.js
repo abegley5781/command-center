@@ -1,6 +1,6 @@
 /* Offline copy of the page. This address is shared with other apps, so only this app's own copies are ever deleted. */
 var PREFIX = 'command-center-';
-var VERSION = 'command-center-5dde25d1';
+var VERSION = 'command-center-d258dd22';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
