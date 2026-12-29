@@ -1,6 +1,6 @@
 /* Offline copy of the page. This address is shared with other apps, so only this app's own copies are ever deleted. */
 var PREFIX = 'command-center-';
-var VERSION = 'command-center-e8fa4cae';
+var VERSION = 'command-center-90186344';
 var SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(VERSION).then(function (c) {
@@ -9,11 +9,16 @@ self.addEventListener('install', function (e) {
 });
 self.addEventListener('activate', function (e) {
   e.waitUntil(caches.keys().then(function (ks) {
-    return Promise.all(ks.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== VERSION; }).map(function (k) { return caches.delete(k); }));
+    return Promise.all(ks.filter(function (k) { return k.indexOf(PREFIX) === 0 && k !== VERSION && k !== PREFIX + 'fonts'; }).map(function (k) { return caches.delete(k); }));
   }).then(function () { return self.clients.claim(); }));
 });
 self.addEventListener('fetch', function (e) {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  var u = new URL(e.request.url);
+  if (e.request.method === 'GET' && /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname)) { // keep the lettering when there's no signal
+    e.respondWith(caches.open(PREFIX + 'fonts').then(function (c) { return c.match(e.request).then(function (hit) { return hit || fetch(e.request).then(function (r) { if (r.ok) c.put(e.request, r.clone()); return r; }); }); }));
+    return;
+  }
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(caches.open(VERSION).then(function (c) {
     return c.match(e.request, { ignoreSearch: true }).then(function (hit) {
       if (hit) return hit;
