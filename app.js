@@ -1,7 +1,7 @@
 /* Command Center. This public file holds no names, tasks or keys: everything private loads on the device.
    The data repo is this page's own name plus "-data", on the same account. */
 'use strict';
-var VERSION = '90186344';
+var VERSION = 'dd8227bc';
 (function () {
   const P = 'cc-test:', KEEP = 60; // this address is shared with other pages, so every saved item carries this prefix
   const repo = (location.pathname.split('/')[1] || 'command-center') + '-data', API = 'https://api.github.com/repos/' + location.hostname.split('.')[0] + '/' + repo + '/contents/';
@@ -103,7 +103,7 @@ var VERSION = '90186344';
     lists() {
       const all = tasks().filter(t => !t.done), C = ['@Phone', '@Computer', '@Errands', '@Home', '@Claude', '@Sabbath', '@Waiting'], inC = c => c === '@Waiting' ? all.filter(t => t.waits || t.ctx === c) : all.filter(t => t.ctx === c && !t.waits);
       const l = inC(S.c), people = l.filter(t => t.kind === 'person'), w = l.filter(t => t.kind !== 'person').sort(heavy), n = 10, q = queue().filter(c => c.type !== 'done' && c.type !== 'undo').slice(0, 8), say = { here: 'On this device, waiting for signal', sent: 'Sent, waiting for your PC', pc: 'Reached your PC' };
-      return `<h1>Next actions</h1><div class="chips">${C.map(c => `<button data-a="ctx" data-x="${c}" aria-pressed="${S.c === c}">${c} ${inC(c).length}</button>`).join('')}</div><p class="soft">Heaviest first. Tap one for details. The points are Claude's guesses; if one is wrong, say so in its note.</p>${list(S.all ? w : w.slice(0, n)) || '<p>Nothing here.</p>'}${w.length > n && !S.all ? `<button class="lnk" data-a="all">Show the other ${w.length - n}</button>` : ''}${people.length ? '<h2>People</h2>' + list(people) : ''}${q.length ? `<h2>What you've sent Claude</h2>${q.map(c => `<div class="hr one"><div><b>${esc(c.text)}</b><br><span class="soft">${say[c.state]}</span></div></div>`).join('')}` : ''}`;
+      return `<h1>${S.c === '@Waiting' ? 'Waiting' : 'Next actions: ' + S.c}</h1><div class="chips">${C.map(c => `<button data-a="ctx" data-x="${c}" aria-pressed="${S.c === c}">${c} ${inC(c).length}</button>`).join('')}</div><p class="soft">Heaviest first. Tap one for details. The points are Claude's guesses; if one is wrong, say so in its note.</p>${list(S.all ? w : w.slice(0, n)) || '<p>Nothing here.</p>'}${w.length > n && !S.all ? `<button class="lnk" data-a="all">Show the other ${w.length - n}</button>` : ''}${people.length ? '<h2>People</h2>' + list(people) : ''}${q.length ? `<h2>What you've sent Claude</h2>${q.map(c => `<div class="hr one"><div><b>${esc(c.text)}</b><br><span class="soft">${say[c.state]}</span></div></div>`).join('')}` : ''}`;
     },
     charter() {
       const tabs = `<div class="tabs">${['Statements', ...D.areas.map(a => a.name), 'Settings'].map(a => `<button data-a="area" data-x="${a}" aria-pressed="${S.a === a}">${a}</button>`).join('')}</div>`, wrap = (h, b) => `<h1>${h}</h1><div class="binder"><div>${b}</div>${tabs}</div>`, s = D.statements;
@@ -118,10 +118,11 @@ var VERSION = '90186344';
   /* ---- drawing ---- */
   const wide = matchMedia('(min-width:900px)'), typing = () => /TEXTAREA|INPUT/.test((document.activeElement || {}).tagName || '') || !!($('#tn') && $('#tn').value);
   function draw(top) {
-    const keep = $('#tn') && $('#tn').value, foc = (document.activeElement || {}).id, open = [...document.querySelectorAll('#right details')].map(x => x.open);
+    const side = ($('.tabs') || {}).scrollTop || 0, keep = $('#tn') && $('#tn').value, foc = (document.activeElement || {}).id, open = [...document.querySelectorAll('#right details')].map(x => x.open);
     if (!get('key') || !D) { $('#nav').hidden = true; $('#left').innerHTML = ''; $('#right').innerHTML = !get('key') ? (foc === 'key' ? $('#right').innerHTML : setup()) : `<h1>Command Center</h1><p>${esc(problem === 'offline' ? 'No signal yet. This needs signal the first time.' : problem || 'Loading your list. If your PC was just set up, give it 2 minutes.')}</p><button class="btn alt" data-a="forget">Use a different key</button>`; return; }
     $('#nav').hidden = false; const v = wide.matches && S.v === 'today' ? 'ahead' : S.v;
     $('#left').innerHTML = wide.matches ? V.today() : ''; $('#right').innerHTML = V[v]();
+    if ($('.tabs')) $('.tabs').scrollTop = side; // keep the side tabs where he left them
     if (top) $('#right').scrollTop = 0; else document.querySelectorAll('#right details').forEach((x, i) => { x.open = !!open[i]; });
     if (keep && $('#tn')) $('#tn').value = keep; if ((foc === 'tn' || foc === 'dl') && $('#' + foc)) { const e = $('#' + foc); e.focus({ preventScroll: true }); e.setSelectionRange(e.value.length, e.value.length); }
     $('#nav').innerHTML = [['today', 'Today'], ['ahead', 'Ahead'], ['add', '+ Add'], ['lists', 'Lists'], ['charter', 'Charter']].map(([k, l]) => k === 'add' ? `<button class="add" data-a="add">${l}</button>` : `<button data-a="go" data-x="${k}" aria-pressed="${v === k}">${l}</button>`).join('');
