@@ -1,7 +1,7 @@
 /* Command Center. This public file holds no names, tasks or keys: everything private loads on the device.
    The data repo is this page's own name plus "-data", on the same account. */
 'use strict';
-var VERSION = '91b5d358';
+var VERSION = '74420925';
 (function () {
   const P = 'cc-test:', KEEP = 60; // this address is shared with other pages, so every saved item carries this prefix
   const repo = (location.pathname.split('/')[1] || 'command-center') + '-data', API = 'https://api.github.com/repos/' + location.hostname.split('.')[0] + '/' + repo + '/contents/';
@@ -49,9 +49,13 @@ var VERSION = '91b5d358';
   const isSab = d => D.dates.sabbaths.includes(d), hhmm = t => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + (m ? ':' + String(m).padStart(2, '0') : ''); };
   const evs = d => D.calendar.events.filter(e => e.d === d).filter(e => !isSab(d) || !e.t);
 
+  /* ---- light or dark: his choice on this device, or follow the device ---- */
+  const night = matchMedia('(prefers-color-scheme:dark)'), theme = () => { const p = get('theme', 'auto'), dark = p === 'dark' || (p === 'auto' && night.matches); document.documentElement.toggleAttribute('data-dark', dark); };
+  theme(); night.addEventListener('change', theme);
+
   /* ---- tasks ---- */
   const S = Object.assign({ v: 'today', h: '0', n: 0, d: '', c: '@Phone', a: 'Family', l: 'write', o: '', i: 0, all: false }, get('view', {})); S.m = null; S.o = '';
-  const hourMode = () => { const h = new Date().getHours(); return h < 11 ? 'morning' : h < 18 ? 'reset' : 'evening'; };
+  const hourMode = () => { const h = new Date().getHours(); return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'; };
   function tasks() { // the PC's copy, with anything still on its way from this device laid over it
     const last = {}; queue().filter(c => c.task && c.state !== 'pc' && (c.type === 'done' || c.type === 'undo')).reverse().forEach(c => last[c.task] = c);
     return D.tasks.map(t => t.kind === 'build' && t.done && ymd(new Date(t.doneAt)) !== ymd() ? { ...t, done: false } : t).map(t => last[t.id] && !(t.kind === 'build' && ymd(new Date(last[t.id].at)) !== ymd()) ? { ...t, done: last[t.id].type === 'done', doneAt: last[t.id].at } : t);
@@ -114,10 +118,14 @@ var VERSION = '91b5d358';
   const V = {
     today() {
       const d = ymd(), all = tasks(), t3 = three(all, d), m = S.m || hourMode(), n = lunar(d), s = D.statements;
-      const head = `<div class="head"><h1>${n ? ord(n) + ' day' : wd(d)}</h1><span class="soft">${wd(d)} ${md(d)}</span></div>${status()}`;
+      const head = `<div class="head"><h1>${n ? ord(n) + ' day' : wd(d)}</h1><span class="tools"><span class="soft">${wd(d)} ${md(d)}</span>${isSab(d) ? '' : `<button class="lnk" data-a="mode" data-x="reset" aria-pressed="${m === 'reset'}">Lost track?</button>`}<button class="gear" data-a="set" aria-label="Settings">\u2699</button></span></div>${status()}`;
       if (isSab(d)) return head + `<p class="motto hand">Sabbath rest.</p>${verse(s)}<h2>If you want it</h2>${list(all.filter(t => t.ctx === '@Sabbath' && !t.done)) || '<p>Nothing.</p>'}<p class="soft">The rest of the list is still under Lists. It keeps.</p>`;
-      const seg = `<div class="seg">${[['morning', 'Morning'], ['reset', 'I lost track'], ['evening', 'Tonight']].map(([k, l]) => `<button data-a="mode" data-x="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>`;
+      const seg = `<div class="seg">${[['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Tonight']].map(([k, l]) => `<button data-a="mode" data-x="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>`;
       if (m === 'morning') return head + seg + `<p class="motto hand">${esc(s.motto)}</p>${verse(s)}<button class="lnk" data-a="st">All my statements</button><h2>Before the list</h2><ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul>${today3(t3, d)}${extra(all, t3, d)}<h2>The day</h2>${evList(d)}${calNote()}${briefed(d)}`;
+      if (m === 'afternoon') {
+        const now = new Date().toTimeString().slice(0, 5), left = evs(d).filter(e => e.t && (e.e || e.t) > now), did = all.filter(t => t.done && ymd(new Date(t.doneAt)) === d), wait = t3.filter(t => !t.done);
+        return head + seg + (finished(t3) ? extra(all, t3, d) : `<h2>Still to do</h2>${list(wait) || '<p>Nothing set for today.</p>'}`) + `<h2>Rest of the day</h2>${left.map(evRow).join('') || '<p>Nothing left on the calendar.</p>'}${calNote()}<h2>Done so far</h2>${did.length ? `<ul>${did.map(t => `<li>${esc(t.title)}</li>`).join('')}</ul>` : '<p>Nothing checked off yet. One is enough to turn the day.</p>'}${wide.matches && S.v === 'log' ? '' : `<h2>How is it going?</h2>${box()}`}`;
+      }
       if (m === 'reset') {
         const q = [...t3.filter(t => !t.done), ...all.filter(can).filter(t => !t3.includes(t)).sort(heavy)], t = q[S.i % (q.length || 1)], now = new Date().toTimeString().slice(0, 5), left = evs(d).filter(e => e.t && (e.e || e.t) > now);
         if (finished(t3)) return head + seg + extra(all, t3, d) + `<h2>Still on the calendar today</h2>${left.map(evRow).join('') || '<p>Nothing.</p>'}`;
@@ -167,7 +175,7 @@ var VERSION = '91b5d358';
     },
     charter() {
       const tabs = `<div class="tabs">${['Statements', ...D.areas.map(a => a.name), 'Settings'].map(a => `<button data-a="area" data-x="${a}" aria-pressed="${S.a === a}">${a}</button>`).join('')}</div>`, wrap = (h, b) => `<h1>${h}</h1><div class="binder"><div>${b}</div>${tabs}</div>`, s = D.statements;
-      if (S.a === 'Settings') return wrap('Settings', `<p>Version ${esc(VERSION)}. The app updates itself.</p><p>Your PC last updated this ${stamp(D.generated)}.</p><p>${D.calendar.live ? 'Calendar is live.' : 'Calendar is a saved copy from ' + stamp(D.calendar.asOf) + '.'}</p><div class="btns"><button data-a="now">Check now</button><button class="alt" data-a="forget">Remove the key and data from this device</button></div>`);
+      if (S.a === 'Settings') return wrap('Settings', `<h2>Light or dark</h2><div class="seg">${[['auto', 'Same as device'], ['light', 'Light'], ['dark', 'Dark']].map(([k, l]) => `<button data-a="theme" data-x="${k}" aria-pressed="${get('theme', 'auto') === k}">${l}</button>`).join('')}</div><h2>About</h2><p>Version ${esc(VERSION)}. The app updates itself.</p><p>Your PC last updated this ${stamp(D.generated)}.</p><p>${D.calendar.live ? 'Calendar is live.' : 'Calendar is a saved copy from ' + stamp(D.calendar.asOf) + '.'}</p><div class="btns"><button data-a="now">Check now</button><button class="alt" data-a="forget">Remove the key and data from this device</button></div>`);
       if (S.a === 'Statements') return wrap('Statements', `<h2>Memory verse</h2>${verse(s)}${(s.passage || []).length > 1 ? `<details><summary>The whole passage</summary>${s.passage.map(l => `<p><b>${l.n}</b> ${esc(l.t)}</p>`).join('')}</details>` : ''}<h2>Motto</h2><p class="motto hand">${esc(s.motto)}</p><h2>Declaration of Resolve</h2><p>${esc(s.declaration)}</p><h2>Affirmation of Commitment</h2><p>${esc(s.affirmation)}</p><h2>Resolutions</h2><p>${esc(s.intro)}</p><ol>${s.resolutions.map(x => `<li>${esc(x)}</li>`).join('')}</ol>`);
       const A = D.areas.find(a => a.name === S.a) || D.areas[0], t = tasks().filter(t => t.area === A.name && !t.done).sort(heavy); let g0 = '';
       return wrap(esc(A.name), (A.fresh ? '' : '<p class="soft">This page hasn\'t been cleaned up yet, so some next steps may be old.</p>') + A.goals.map(g => { const h = g.group && g.group !== g0 ? `<h1 class="grp">${esc(g0 = g.group)}</h1>` : ''; return h + `<h2>${esc(g.name)}</h2>${g.line ? `<p>${esc(g.line)}</p>` : ''}${(g.people || []).map(p => `<details><summary class="hand">${esc(p.name)}</summary>${p.now ? `<p><b>Now:</b> ${esc(p.now)}</p>` : ''}${p.home ? `<p><b>At home:</b> ${esc(p.home)}</p>` : ''}<p class="soft">${p.notes ? esc(p.notes) : 'No notes yet. Add one with + Add.'}</p></details>`).join('')}${g.projects.map(p => `<details><summary>${esc(p.name)}${p.hold ? ' <span class="soft">(waiting)</span>' : ''}</summary><p>${p.next ? 'Next: ' + linked(p.next) : 'No next action written.'}</p></details>`).join('') || '<p class="soft">No active project.</p>'}`; }).join('') + `<h2>Tasks here</h2>${t.length ? `<details><summary>${t.length} open</summary>${list(t)}</details>` : '<p>None.</p>'}`);
@@ -202,6 +210,8 @@ var VERSION = '91b5d358';
     else if (a === 'wk') { S.h = x; S.n = 0; S.d = ''; draw(1); }
     else if (a === 'mo') { S.n = +x; S.d = ''; draw(); }
     else if (a === 'day') { S.d = x; draw(); }
+    else if (a === 'theme') { put('theme', x); theme(); draw(); }
+    else if (a === 'set') { S.a = 'Settings'; S.v = 'charter'; draw(1); }
     else if (a === 'job') { put('job', onJob(ymd()) ? '' : ymd()); draw(); }
     else if (a === 'ctx') { S.c = x; S.v = 'lists'; S.all = false; S.o = ''; draw(1); }
     else if (a === 'area') { S.a = x; S.o = ''; draw(1); }
