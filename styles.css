@@ -45,3 +45,7 @@ select,input[type=time],input[type=date]{width:100%;font:inherit;font-size:18px;
 .time{grid-template-columns:72px minmax(0,1fr) auto}.time>span,.time .lnk{font-size:15px}.hb{grid-template-columns:minmax(0,1fr) auto}.chips.tight{padding:4px 0 6px}
 .sum{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:6px 0}.sum progress{grid-column:1/-1;width:100%;height:8px;appearance:none;border:0;background:var(--tab);border-radius:4px;overflow:hidden}.sum progress::-webkit-progress-bar{background:var(--tab)}.sum progress::-webkit-progress-value{background:var(--ink)}.sum progress::-moz-progress-bar{background:var(--ink)}
 .task{transition:background .15s}.task.go{background:var(--tab)}.page{overflow-x:hidden}
+h1.luna{font-size:29px}.sub{font-size:23px;margin:8px 0 0}h1.ttl{font-size:28px;line-height:1.12}
+.bk{float:left;font-size:44px;line-height:38px;color:var(--red);width:38px;margin:-6px 4px -8px -8px;text-align:center}.glink{text-decoration:underline;text-underline-offset:3px;font-weight:700;min-height:36px}.glink.hd{font-weight:400;font-size:inherit;text-decoration-thickness:1px;text-decoration-color:var(--rule)}.split{color:var(--soft);font-size:15px;margin:12px 0 0}
+.hb a{color:var(--ink);padding:10px 0;overflow-wrap:anywhere}textarea.tall{min-height:190px}#right .btn{margin-top:6px}
+.page p a:not(.btn),.page .words a{color:inherit}
