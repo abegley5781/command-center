@@ -1,7 +1,7 @@
 /* Command Center. This public file holds no names, tasks or keys: everything private loads on the device.
    The data repo is this page's own name plus "-data", on the same account. */
 'use strict';
-var VERSION = '2fab5fa5';
+var VERSION = 'e2861337';
 (function () {
   const P = 'cc-test:', KEEP = 60; // this address is shared with other pages, so every saved item carries this prefix
   const repo = (location.pathname.split('/')[1] || 'command-center') + '-data', API = 'https://api.github.com/repos/' + location.hostname.split('.')[0] + '/' + repo + '/contents/';
@@ -46,7 +46,9 @@ var VERSION = '2fab5fa5';
   const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
   const wd = d => at(d).toLocaleDateString('en-US', { weekday: 'short' }), md = d => (at(d).getMonth() + 1) + '/' + at(d).getDate();
   const lunar = d => { const m = D.dates.moons.filter(x => x <= d).pop(); const n = m ? gap(m, d) + 1 : 0; return n > 0 && n < 31 ? n : 0; };
-  const luna = d => { const n = lunar(d); if (!n) return wd(d) + ' ' + md(d); const no = (D.dates.count || {})[D.dates.moons.filter(x => x <= d).pop()], M = no ? ord(no) + ' moon, ' : ''; return M + (n === 1 ? 'New Moon day' : n === 30 ? '30th day' : ord(Math.ceil((n - 1) / 7)) + ' week, ' + ord((n - 2) % 7 + 1) + ' day'); };
+  // his date, two lines: "23rd of the 10th moon, 5951", then "4th week, 1st day"
+  const luna = (d, yr) => { const n = lunar(d); if (!n) return wd(d) + ' ' + md(d); const no = (D.dates.count || {})[D.dates.moons.filter(x => x <= d).pop()]; return ord(n) + (no ? ` of the ${ord(no)} moon${yr && D.dates.yr ? ', ' + D.dates.yr : ''}` : ' day of the moon'); };
+  const lweek = d => { const n = lunar(d); return [n === 1 ? 'New Moon day' : n > 1 && n < 30 ? weekOf(d) + ', ' + wday(d) : '', isSab(d) ? 'Sabbath' : ''].filter(Boolean).join(', '); };
   const wday = d => { const n = lunar(d); return !n ? wd(d) : n === 1 ? 'New Moon' : n === 30 ? '30th' : ord((n - 2) % 7 + 1) + ' day'; }, monthOf = d => { const no = (D.dates.count || {})[D.dates.moons.filter(x => x <= d).pop()]; return no ? ord(no) + ' moon' : ''; }, weekOf = d => { const n = lunar(d); return n > 1 && n < 30 ? ord(Math.ceil((n - 1) / 7)) + ' week' : ''; };
   const isSab = d => D.dates.sabbaths.includes(d), hhmm = t => { const [h, m] = t.split(':').map(Number); return ((h + 11) % 12 + 1) + (m ? ':' + String(m).padStart(2, '0') : ''); };
   const evs = d => D.calendar.events.filter(e => e.d === d).filter(e => !isSab(d) || !e.t);
@@ -209,7 +211,7 @@ var VERSION = '2fab5fa5';
   const V = {
     today() {
       const d = ymd(), all = tasks(), t3 = three(all, d), m = S.m || hourMode(), s = D.statements;
-      const head = `<div class="head"><h1 class="luna">${luna(d)}</h1><span class="tools"><span class="soft">${wd(d)} ${md(d)}</span>${isSab(d) ? '' : `<button class="lnk" data-a="mode" data-x="reset" aria-pressed="${m === 'reset'}">Lost track?</button>`}<button class="gear" data-a="set" aria-label="Settings">\u2699</button></span></div>${status()}${isSab(d) ? '' : bar()}`;
+      const head = `<div class="head"><h1 class="luna">${luna(d, 1)}</h1><span class="tools"><span class="soft">${wd(d)} ${md(d)}</span>${isSab(d) ? '' : `<button class="lnk" data-a="mode" data-x="reset" aria-pressed="${m === 'reset'}">Lost track?</button>`}<button class="gear" data-a="set" aria-label="Settings">\u2699</button></span></div>${lweek(d) ? `<p class="hand sub wk">${lweek(d)}</p>` : ''}${status()}${isSab(d) ? '' : bar()}`;
       if (isSab(d)) { const l = all.filter(t => friendly(t) && !t.done && !t.waits && t.kind !== 'person').sort(heavy), tm = plus(d, 1);
         return head + `<p class="motto hand">Sabbath rest.</p>${verse(s)}<button class="lnk" data-a="st">All my statements</button>${view().habits.length ? '<h2>Today</h2>' + habits() : ''}<ul>${D.rhythms.map(r => `<li>${esc(r)}</li>`).join('')}</ul><h2>If you want it</h2><p class="soft">Ministry and other things that fit the day. No work.</p>${list(l.slice(0, 8)) || '<p>Nothing.</p>'}${evs(d).length ? '<h2>The day</h2>' + evList(d) : ''}${wide.matches && S.v === 'log' ? '' : `<h2>How was the day?</h2>${box()}`}<h2>Tomorrow, ${lunar(tm) ? wday(tm) + ', ' : ''}${wd(tm)} ${md(tm)}</h2>${evList(tm)}<p class="soft">Work tasks are put away until then.</p>`; }
       const seg = `<div class="seg">${[['morning', 'Morning'], ['afternoon', 'Afternoon'], ['evening', 'Tonight']].map(([k, l]) => `<button data-a="mode" data-x="${k}" aria-pressed="${m === k}">${l}</button>`).join('')}</div>`;
@@ -234,8 +236,8 @@ var VERSION = '2fab5fa5';
       const cell = q => { const x = plus(a, q - 1), h = has(x); return `<button class="cell ${isSab(x) ? 'sab' : ''} ${x === d ? 'now' : x < d ? 'past' : ''}" data-a="day" data-x="${x}" aria-pressed="${S.d === x}" aria-label="${ord(q)} day, ${wd(x)} ${md(x)}${h.length ? ', ' + h.length + ' things' : ''}"><span class="hand">${q}</span><small>${md(x)}</small><i>${'\u2022'.repeat(Math.min(3, h.length))}</i></button>`; };
       const pick = S.d && S.d >= a && S.d < plus(a, n) ? S.d : d >= a ? d : a, ph = has(pick); let g = ''; for (let q = 2; q <= n; q++) g += cell(q);
       const next = [...Array(n)].map((_, q) => plus(a, q)).filter(x => x >= d && x !== pick && has(x).length);
-      return `${seg}<div class="seg">${[[0, 'This month'], [1, 'Next month']].map(([v, l]) => `<button data-a="mo" data-x="${v}" aria-pressed="${!!S.n === !!v}">${l}</button>`).join('')}</div>${monthOf(a) ? `<p class="hand sub">${monthOf(a)}</p>` : ''}<p class="soft">${md(a)} to ${md(plus(a, n - 1))}. The top row is the New Moon day. Each week ends on the Sabbath.</p><div class="grid"><div class="new">${cell(1)}</div>${g}</div>
-        <h2>${luna(pick)}</h2><p class="soft">Day ${gap(a, pick) + 1}, ${wd(pick)} ${md(pick)}</p>${isSab(pick) ? '<p><b>Sabbath</b></p>' : ''}${ph.map(h => `<p>${esc(h.t)}</p>`).join('') || (isSab(pick) ? '' : '<p>Nothing special.</p>')}${next.length ? '<h2>Coming up</h2>' + next.map(x => `<div class="day"><div><span class="hand">${ord(gap(a, x) + 1)}</span><br><span class="soft">${wd(x)} ${md(x)}</span></div><div>${has(x).map(h => esc(h.t)).join('<br>')}</div></div>`).join('') : ''}${calNote()}${M[k + 1] ? '' : '<p class="soft">Sabbaths past this month aren\'t set yet. They wait on the New Moon.</p>'}`;
+      return `${seg}<div class="seg">${[[0, 'This month'], [1, 'Next month']].map(([v, l]) => `<button data-a="mo" data-x="${v}" aria-pressed="${!!S.n === !!v}">${l}</button>`).join('')}</div>${monthOf(a) ? `<p class="hand sub">${monthOf(a)}${D.dates.yr ? ', ' + D.dates.yr : ''}</p>` : ''}<p class="soft">${md(a)} to ${md(plus(a, n - 1))}. The top row is the New Moon day. Each week ends on the Sabbath.</p><div class="grid"><div class="new">${cell(1)}</div>${g}</div>
+        <h2>${luna(pick)}</h2><p>${lweek(pick)}</p><p class="soft">${wd(pick)} ${md(pick)}</p>${ph.map(h => `<p>${esc(h.t)}</p>`).join('') || (isSab(pick) ? '' : '<p>Nothing special.</p>')}${next.length ? '<h2>Coming up</h2>' + next.map(x => `<div class="day"><div><span class="hand">${ord(gap(a, x) + 1)}</span><br><span class="soft">${wd(x)} ${md(x)}</span></div><div>${has(x).map(h => esc(h.t)).join('<br>')}</div></div>`).join('') : ''}${calNote()}${M[k + 1] ? '' : '<p class="soft">Sabbaths past this month aren\'t set yet. They wait on the New Moon.</p>'}`;
     },
     year(seg) {
       const d = ymd(), big = [...(D.year || []), ...tasks().filter(t => t.deadline && !t.done).map(t => ({ d: t.deadline, area: t.area, what: t.title })), ...D.dates.moons.map(m => ({ d: m, area: '', what: 'New Moon' }))].filter(y => (y.d + '-31').slice(0, 10) >= d).sort((a, b) => a.d.localeCompare(b.d)); let mo = '';
